@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Ensure Database Infrastructure Running",
+      "type": "shell",
+      "command": "docker compose up -d redis scylladb kafka",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

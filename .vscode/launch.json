@@ -1,0 +1,47 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend: Go API Server",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/server/cmd/api",
+      "cwd": "${workspaceFolder}/server",
+      "envFile": "${workspaceFolder}/server/.env",
+      "preLaunchTask": "Ensure Database Infrastructure Running"
+    },
+    {
+      "name": "Frontend: Flutter (Chrome)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "args": ["-d", "chrome", "--web-port", "3000"]
+    },
+    {
+      "name": "Frontend: Flutter (Windows Desktop)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "args": ["-d", "windows"]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "🚀 Agentra Full Stack (Web + Backend)",
+      "configurations": [
+        "Backend: Go API Server",
+        "Frontend: Flutter (Chrome)"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "🚀 Agentra Full Stack (Desktop + Backend)",
+      "configurations": [
+        "Backend: Go API Server",
+        "Frontend: Flutter (Windows Desktop)"
+      ],
+      "stopAll": true
+    }
+  ]
+}

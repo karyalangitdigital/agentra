@@ -1,0 +1,30 @@
+# Secrets & Environment Files
+.env
+.env.*
+!.env.example
+*.env
+*.pem
+*.key
+*.cert
+*.jks
+*.keystore
+
+# Docker
+docker-compose.override.yml
+
+# Compiled binaries
+chatia-server
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Go workspace file
+go.work

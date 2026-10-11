@@ -12,6 +12,10 @@ Agentra adalah platform kecerdasan buatan (*AI Companion & Multi-Modal Assistant
 
 ## Arsitektur Sistem
 
+![Diagram Arsitektur Sistem Agentra AI](assets/images/architecture_diagram.jpg)
+
+### Diagram Alur Layanan
+
 ```mermaid
 flowchart TD
     subgraph Client["Frontend Client (Flutter)"]

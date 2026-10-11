@@ -2,6 +2,7 @@
 
 <p align="left">
   <img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="License" />
+  <img src="https://img.shields.io/badge/Google_Play-Available-34A853?style=flat-square&logo=googleplay&logoColor=white" alt="Google Play" />
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go" />
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
@@ -19,6 +20,12 @@ Agentra adalah platform kecerdasan buatan (*AI Companion & Multi-Modal Assistant
 * **Penyimpanan Pesan**: ScyllaDB NoSQL (Cassandra-compatible) untuk persistensi jutaan pesan obrolan.
 * **Event Broker**: Apache Kafka (KRaft mode) untuk asynchronous message ingestion & processing.
 * **Cloud & Autentikasi**: Firebase Authentication & Cloud Firestore terintegrasi dengan offline fallback.
+
+<p align="left">
+  <a href="https://play.google.com/store/apps/details?id=com.karyalangitdigital.agentra">
+    <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="52" alt="Get it on Google Play" />
+  </a>
+</p>
 
 ---
 

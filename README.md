@@ -1,4 +1,4 @@
-# Agentra AI — Enterprise Multi-Modal AI Ecosystem 🚀
+# Agentra AI — Enterprise Multi-Modal AI Ecosystem
 
 Agentra adalah platform kecerdasan buatan (*AI Companion & Multi-Modal Assistant*) berperforma tinggi dengan arsitektur **Enterprise Hybrid Full-Stack**:
 * **Frontend**: Flutter Multi-Platform (Android Native, Web, Windows Desktop) dengan antarmuka elegan, micro-animation halus, dan multi-bahasa dinamis.
@@ -10,7 +10,7 @@ Agentra adalah platform kecerdasan buatan (*AI Companion & Multi-Modal Assistant
 
 ---
 
-## 🏗️ Arsitektur Sistem
+## Arsitektur Sistem
 
 ```mermaid
 flowchart TD
@@ -51,15 +51,15 @@ flowchart TD
 
 ---
 
-## ✨ Fitur Utama
+## Fitur Utama
 
 1. **Multi-Modal AI Interactions**:
-   * 💬 **Real-time SSE Streaming Chat**: Menjawab cepat dengan animasi ketikan dan *markdown code highlighting*.
-   * 🎨 **AI Image Generation**: Pembuatan gambar artistik beresolusi tinggi via Together AI (*Juggernaut-Lightning-Flux*).
-   * 🎵 **AI Music Generation**: Pembuatan lagu dan musik instrumen otomatis via Suno V6 AI.
-   * 🎙️ **Voice & Speech**: Integrasi Voice STT (*Speech-to-Text*) dan Edge TTS natural multi-bahasa.
-   * 📷 **Vision & Scanner**: Pemindai kode batang (*barcode*) dan integrasi kamera.
-   * 🌐 **Web Search Augmentation**: Pencarian informasi eksternal real-time.
+   * **Real-time SSE Streaming Chat**: Menjawab cepat dengan animasi ketikan dan markdown code highlighting.
+   * **AI Image Generation**: Pembuatan gambar artistik beresolusi tinggi via Together AI (*Juggernaut-Lightning-Flux*).
+   * **AI Music Generation**: Pembuatan lagu dan musik instrumen otomatis via Suno V6 AI.
+   * **Voice & Speech**: Integrasi Voice STT (*Speech-to-Text*) dan Edge TTS natural multi-bahasa.
+   * **Vision & Scanner**: Pemindai kode batang (*barcode*) dan integrasi kamera.
+   * **Web Search Augmentation**: Pencarian informasi eksternal real-time.
 
 2. **Enterprise Dual-Authentication & Sync**:
    * Mendukung registrasi dan login lintas akun via **Firebase Auth**.
@@ -71,12 +71,12 @@ flowchart TD
 
 ---
 
-## 🚀 Cara Menjalankan Proyek (Sekali Klik)
+## Cara Menjalankan Proyek (Sekali Klik)
 
 ### Opsi 1: Lewat Skrip Otomatis (Direkomendasikan)
 Cukup jalankan file batch di direktori root:
 ```bat
-# Klik ganda atau jalankan di Command Prompt / PowerShell:
+# Jalankan di Command Prompt atau klik ganda:
 start_dev.bat
 ```
 Atau via PowerShell:
@@ -85,16 +85,16 @@ Atau via PowerShell:
 ```
 > **Skrip akan otomatis**:
 > 1. Menghidupkan ScyllaDB, Redis 7, dan Kafka di Docker.
-> 2. Menjalankan Go Backend Server di port `8080` dan menunggu health-check siap.
-> 3. Membuka Frontend Flutter di Google Chrome (`http://localhost:3000`).
+> 2. Menjalankan Go Backend Server di port 8080 dan menunggu health-check siap.
+> 3. Membuka Frontend Flutter di Google Chrome (http://localhost:3000).
 
 ---
 
 ### Opsi 2: Lewat VS Code / Antigravity IDE (Compound Launch F5)
 1. Buka tab **Run and Debug** (`Ctrl + Shift + D`).
 2. Pilih compound configuration:
-   * **`🚀 Agentra Full Stack (Web + Backend)`** atau
-   * **`🚀 Agentra Full Stack (Desktop + Backend)`**
+   * **`Agentra Full Stack (Web + Backend)`** atau
+   * **`Agentra Full Stack (Desktop + Backend)`**
 3. Tekan **F5** untuk langsung memulai backend dan frontend dengan live debugger terhubung.
 
 ---
@@ -111,7 +111,7 @@ curl http://localhost:8080/health
 
 ---
 
-## 📁 Struktur Direktori Proyek
+## Struktur Direktori Proyek
 
 ```
 Agentra/
@@ -166,9 +166,9 @@ Agentra/
 
 ---
 
-## ⚙️ Variabel Lingkungan (`server/.env`)
+## Variabel Lingkungan (server/.env)
 
-Salin [server/.env.example](file:///c:/Agentra/server/.env.example) menjadi `server/.env` dan sesuaikan kredensial:
+Salin server/.env.example menjadi server/.env dan sesuaikan kredensial:
 
 ```env
 PORT=8080
@@ -190,7 +190,7 @@ REDIS_ADDR=127.0.0.1:6379
 
 ---
 
-## 🧪 Pengujian & Kualitas Kode
+## Pengujian dan Kualitas Kode
 
 Proyek ini telah lulus verifikasi pengujian otomatis:
 * **Flutter Test**: `flutter test` (100% Passed)
@@ -200,5 +200,5 @@ Proyek ini telah lulus verifikasi pengujian otomatis:
 
 ---
 
-## 📄 Lisensi
-Hak Cipta © 2026 [Karya Langit Digital](file:///c:/Agentra). Dilindungi Undang-Undang.
+## Lisensi
+Hak Cipta (c) 2026 Karya Langit Digital. Dilindungi Undang-Undang.

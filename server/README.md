@@ -1,10 +1,10 @@
-# 🚀 Agentra Backend — Go + Redis 7 + ScyllaDB + Apache Kafka
+# Agentra Backend — Go + Redis 7 + ScyllaDB + Apache Kafka
 
 Backend API performa tinggi untuk aplikasi **Agentra AI** berbasis **Golang 1.22 (Gin Framework)**, **Redis 7 (LRU Prompt & Session Cache)**, **ScyllaDB (NoSQL Message Persistence)**, dan **Apache Kafka (Event-Driven Streaming Broker)**.
 
 ---
 
-## 📁 Arsitektur Layanan
+## Arsitektur Layanan
 
 ```text
 [Flutter Client (Web/Mobile/Desktop)]
@@ -23,7 +23,7 @@ Backend API performa tinggi untuk aplikasi **Agentra AI** berbasis **Golang 1.22
 
 ---
 
-## 🐳 Daftar Container Docker
+## Daftar Container Docker
 
 | Service | Container Name | Port | Deskripsi |
 | :--- | :--- | :--- | :--- |
@@ -34,10 +34,10 @@ Backend API performa tinggi untuk aplikasi **Agentra AI** berbasis **Golang 1.22
 
 ---
 
-## 🛠️ Menjalankan Backend
+## Menjalankan Backend
 
 ### Lewat Root Orchestrator (Satu-Klik):
-Jalankan file [start_dev.bat](file:///c:/Agentra/start_dev.bat) atau [start_dev.ps1](file:///c:/Agentra/start_dev.ps1) di root direktori.
+Jalankan file start_dev.bat atau start_dev.ps1 di root direktori.
 
 ### Lewat Docker Compose:
 ```bash
@@ -53,7 +53,7 @@ go run cmd/api/main.go
 
 ---
 
-## 🩺 Cek Status Kesehatan API
+## Cek Status Kesehatan API
 Endpoint verifikasi kesiapan layanan: `GET http://localhost:8080/health`
 ```json
 {

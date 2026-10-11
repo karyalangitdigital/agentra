@@ -1,5 +1,17 @@
 # Agentra AI — Enterprise Multi-Modal AI Ecosystem
 
+<p align="left">
+  <img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="License" />
+  <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
+  <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go" />
+  <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/ScyllaDB-NoSQL-4A56E2?style=flat-square" alt="ScyllaDB" />
+  <img src="https://img.shields.io/badge/Kafka-KRaft-231F20?style=flat-square&logo=apachekafka&logoColor=white" alt="Kafka" />
+  <img src="https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis" />
+  <img src="https://img.shields.io/badge/Tests-Passing-brightgreen?style=flat-square" alt="Tests" />
+  <img src="https://img.shields.io/badge/Analysis-Clean-brightgreen?style=flat-square" alt="Analysis" />
+</p>
+
 Agentra adalah platform kecerdasan buatan (*AI Companion & Multi-Modal Assistant*) berperforma tinggi dengan arsitektur **Enterprise Hybrid Full-Stack**:
 * **Frontend**: Flutter Multi-Platform (Android Native, Web, Windows Desktop) dengan antarmuka elegan, micro-animation halus, dan multi-bahasa dinamis.
 * **Backend API**: Golang 1.22 (Gin Web Framework) dengan Server-Sent Events (SSE) streaming dan rate limiter.

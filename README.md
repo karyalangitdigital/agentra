@@ -3,7 +3,7 @@
 <p align="left">
   <img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="License" />
   <img src="https://img.shields.io/badge/Google_Play-Available-34A853?style=flat-square&logo=googleplay&logoColor=white" alt="Google Play" />
-  <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
+  <img src="https://img.shields.io/badge/Flutter-3.50.1-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go" />
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
   <img src="https://img.shields.io/badge/ScyllaDB-NoSQL-4A56E2?style=flat-square" alt="ScyllaDB" />
@@ -14,12 +14,13 @@
 </p>
 
 Agentra adalah platform kecerdasan buatan (*AI Companion & Multi-Modal Assistant*) berperforma tinggi dengan arsitektur **Enterprise Hybrid Full-Stack**:
-* **Frontend**: Flutter Multi-Platform (Android Native, Web, Windows Desktop) dengan antarmuka elegan, micro-animation halus, dan multi-bahasa dinamis.
+* **Frontend**: Flutter 3.50.1 Multi-Platform (Android Native, Web, Windows Desktop) dengan antarmuka elegan, micro-animation halus, dan multi-bahasa dinamis.
 * **Backend API**: Golang 1.22 (Gin Web Framework) dengan Server-Sent Events (SSE) streaming dan rate limiter.
 * **Cache & Memory**: Redis 7 Alpine untuk prompt caching semantik dan manajemen sesi cepat.
 * **Penyimpanan Pesan**: ScyllaDB NoSQL (Cassandra-compatible) untuk persistensi jutaan pesan obrolan.
 * **Event Broker**: Apache Kafka (KRaft mode) untuk asynchronous message ingestion & processing.
 * **Cloud & Autentikasi**: Firebase Authentication & Cloud Firestore terintegrasi dengan offline fallback.
+* **Degraded Mode**: Redis/ScyllaDB/Kafka punya fallback in-memory, sehingga server tetap hidup saat infrastruktur belum siap.
 
 <p align="left">
   <a href="https://play.google.com/store/apps/details?id=com.karyalangitdigital.agentra">
@@ -92,9 +93,26 @@ flowchart TD
 3. **Orkestrasi Satu-Klik (One-Click Local Development)**:
    * Menjalankan seluruh ekosistem (Database, Redis, Kafka, Backend, dan Frontend) secara sinkron hanya dengan satu klik.
 
+4. **Ketahanan Operasional (Operational Resilience)**:
+   * Login memverifikasi kredensial langsung ke database (bukan cache), sehingga autentikasi tetap benar saat Redis aktif.
+   * Sesi & pesan obrolan dibaca dari ScyllaDB saat cluster online, dan dari fallback in-memory saat belum siap — tidak ada lagi data yang hilang setelah restart.
+   * Endpoint `/health` (liveness) dan `/ready` (readiness) melaporkan status dependency yang sebenarnya.
+   * Backend menangani `SIGTERM` dengan graceful shutdown sehingga stream SSE yang sedang berjalan tidak terputus.
+
 ---
 
 ## Cara Menjalankan Proyek (Sekali Klik)
+
+### Prasyarat
+| Tool | Versi yang dipakai |
+|------|--------------------|
+| Flutter | 3.50.1 (Dart 3.14.0) |
+| Go | 1.22+ (terverifikasi pada 1.27.4) |
+| Docker Desktop | 29.x (Redis, ScyllaDB, Kafka, image backend) |
+| JDK | 17 (untuk build Android) |
+| Android SDK | compileSdk 37, AGP 9.3.1, Kotlin 2.4.21, Gradle 9.5.0 |
+
+Pastikan `flutter doctor` tidak melaporkan isu sebelum menjalankan proyek.
 
 ### Opsi 1: Lewat Skrip Otomatis (Direkomendasikan)
 Cukup jalankan file batch di direktori root:
@@ -117,8 +135,12 @@ Atau via PowerShell:
 1. Buka tab **Run and Debug** (`Ctrl + Shift + D`).
 2. Pilih compound configuration:
    * **`Agentra Full Stack (Web + Backend)`** atau
-   * **`Agentra Full Stack (Desktop + Backend)`**
+   * **`Agentra Full Stack (Android + Backend)`**
 3. Tekan **F5** untuk langsung memulai backend dan frontend dengan live debugger terhubung.
+
+> **Catatan Windows Desktop**: konfigurasi `Frontend: Flutter (Windows Desktop)` sudah dihapus karena
+> build desktop memerlukan **Developer Mode** Windows (symlink untuk plugin). Untuk mengaktifkannya:
+> `start ms-settings:developers`, lalu `flutter run -d windows`.
 
 ---
 
@@ -129,7 +151,8 @@ Jika Anda ingin menjalankan seluruh backend dan infrastruktur database di contai
 docker compose up -d
 
 # Memeriksa status kesehatan server:
-curl http://localhost:8080/health
+curl http://localhost:8080/health   # liveness (200 selama proses hidup)
+curl http://localhost:8080/ready    # readiness (503 jika Redis/ScyllaDB belum siap)
 ```
 
 ---
@@ -143,6 +166,9 @@ Agentra/
 │   └── tasks.json               # Pre-launch task untuk container database
 ├── assets/
 │   └── images/                  # Aset gambar resmi terdaftar di pubspec.yaml
+├── android/                     # Proyek Android (AGP 9.3.1, Kotlin 2.4.21, Gradle 9.5.0)
+├── web/                         # Target Flutter Web (flutter run -d chrome)
+├── windows/                     # Target Flutter Desktop (butuh Developer Mode Windows)
 ├── lib/
 │   ├── firebase_options.dart    # Konfigurasi resmi Firebase multi-platform
 │   ├── main.dart                # Entry point aplikasi & inisialisasi tema
@@ -168,17 +194,21 @@ Agentra/
 │   │   └── app_theme.dart       # Sistem desain, warna pastel pink & tipografi
 │   └── widgets/                 # Komponen UI modular & builder kustom
 ├── server/                      # Golang Enterprise Backend Engine
-│   ├── cmd/api/main.go          # Entry point server Gin & router
+│   ├── cmd/api/main.go          # Entry point server Gin, router, health & graceful shutdown
 │   ├── database/
-│   │   └── schema.cql           # Skema tabel ScyllaDB Keyspace 'chatai'
+│   │   ├── schema.cql           # Skema tabel ScyllaDB Keyspace 'chatai'
+│   │   └── migrations/          # Migrasi CQL berversi untuk cluster yang sudah berjalan
 │   ├── internal/
 │   │   ├── cache/redis.go       # Klien Redis 7 & prompt semantic cache
 │   │   ├── database/scylla.go   # Klien ScyllaDB CQL & session persistence
 │   │   ├── kafka/kafka.go       # Producer & background consumer Kafka
 │   │   ├── middleware/          # Auth hybrid token, CORS, & rate limiter
+│   │   ├── models/              # DTO bersama (User, ChatSession, ChatMessage, ChatRequest)
+│   │   ├── handlers/            # HTTP handler Auth, User, Chat, Image, Music
 │   │   └── services/            # Logika bisnis AI, Auth, Image, & Music
-│   ├── Dockerfile               # Multi-stage minimal runtime image
+│   ├── Dockerfile               # Multi-stage minimal runtime image (non-root + healthcheck)
 │   └── .env.example             # Template konfigurasi variabel lingkungan
+├── .github/workflows/ci.yml     # CI: analyze, test, go vet/build/test, compose validation
 ├── test/
 │   └── widget_test.dart         # Unit & smoke test terverifikasi
 ├── docker-compose.yml           # Unified Docker Compose di root
@@ -189,19 +219,50 @@ Agentra/
 
 ---
 
+## Referensi API Backend
+
+Semua endpoint di bawah prefix `/api/v1`. Endpoint bertanda 🔒 memerlukan header `Authorization: Bearer <token>` (JWT dari `/auth/login`, atau token Firebase/`local_token_*`).
+
+| Method | Path | Auth | Keterangan |
+|--------|------|------|------------|
+| GET | `/health` | - | Liveness, selalu 200 selama proses hidup |
+| GET | `/ready` | - | Readiness, 503 bila Redis/ScyllaDB masih fallback in-memory |
+| POST | `/auth/register` | - | Registrasi user |
+| POST | `/auth/login` | - | Login, mengembalikan JWT |
+| POST | `/auth/send-otp` | - | Kirim kode OTP ke email |
+| POST | `/auth/verify-otp` | - | Verifikasi kode OTP |
+| GET | `/user/profile` | 🔒 | Ambil profil user |
+| PATCH / PUT | `/user/profile` | 🔒 | Perbarui profil user |
+| POST | `/chat/stream` | 🔒 | Chat AI via SSE streaming |
+| GET | `/chat/sessions` | 🔒 | Daftar sesi obrolan user |
+| POST | `/chat/sessions` | 🔒 | Simpan/perbarui sesi obrolan |
+| DELETE | `/chat/sessions/:id` | 🔒 | Hapus sesi obrolan |
+| POST | `/image/generate` | 🔒 | Generate gambar AI |
+| POST | `/music/generate` | 🔒 | Generate musik AI |
+| POST | `/chat/public-stream` | - | Varian publik untuk pengujian lokal |
+| POST | `/image/public-generate` | - | Varian publik untuk pengujian lokal |
+| POST | `/music/public-generate` | - | Varian publik untuk pengujian lokal |
+
+Format `ChatMessage` menerima dua bentuk (`text`/`sender` dari aplikasi Flutter, dan `content`/`role` dari klien HTTP biasa), dan mengembalikan keduanya agar klien lama tetap kompatibel.
+
+---
+
 ## Variabel Lingkungan (server/.env)
 
-Salin server/.env.example menjadi server/.env dan sesuaikan kredensial:
+Salin `server/.env.example` menjadi `server/.env` lalu sesuaikan kredensialnya. File `.env` sudah di-ignore oleh git, jadi aman untuk kredensial lokal.
 
 ```env
 PORT=8080
 GIN_MODE=debug
-JWT_SECRET=super_secret_jwt_key_agentra_2026_change_in_production
+JWT_SECRET=ganti_dengan_secret_acak_minimal_32_karakter
+JWT_EXPIRATION_HOURS=72
 
 # AI Providers
 DEEPINFRA_API_KEY=your_deepinfra_key
 DEFAULT_AI_MODEL=google/gemma-3-27b-it
+AI_API_BASE_URL=https://api.deepinfra.com/v1/openai
 TOGETHER_API_KEY=your_together_ai_key
+TOGETHER_IMAGE_MODEL=Rundiffusion/Juggernaut-Lightning-Flux
 KIE_API_KEY=your_kie_suno_key
 
 # Database & Broker
@@ -209,6 +270,17 @@ SCYLLA_HOSTS=127.0.0.1
 SCYLLA_KEYSPACE=chatai
 KAFKA_BROKERS=127.0.0.1:9092
 REDIS_ADDR=127.0.0.1:6379
+REDIS_PASSWORD=
+```
+
+Saat dijalankan lewat Docker Compose, `SCYLLA_HOSTS`, `KAFKA_BROKERS`, dan `REDIS_ADDR` ditimpa otomatis menjadi nama service (`scylladb`, `kafka`, `redis`).
+
+### Migrasi Database
+
+`schema.cql` hanya dijalankan otomatis pada volume ScyllaDB yang masih baru. Untuk cluster yang sudah berjalan, terapkan migrasi berurutan (kompatibel mundur, nullable column):
+
+```bash
+docker exec -i agentra_scylladb cqlsh < server/database/migrations/001_chat_session_payload.cql
 ```
 
 ---
@@ -216,10 +288,17 @@ REDIS_ADDR=127.0.0.1:6379
 ## Pengujian dan Kualitas Kode
 
 Proyek ini telah lulus verifikasi pengujian otomatis:
-* **Flutter Test**: `flutter test` (100% Passed)
-* **Flutter Static Analysis**: `flutter analyze` (0 errors, 0 warnings)
-* **Go Backend Vet**: `cd server && go vet ./...` (Clean & verified)
-* **CodeGraph Engine**: Seluruh referensi simbol dan grafik dependensi tersinkronkan.
+
+* **Flutter Test**: `flutter test` (All tests passed)
+* **Flutter Static Analysis**: `flutter analyze` (No issues found)
+* **Flutter Web Build**: `flutter build web --release` (Built build\web)
+* **Flutter Android Build**: `flutter build apk --debug` (Built app-debug.apk)
+* **Go Backend Vet**: `cd server && go vet ./...` (Clean)
+* **Go Backend Tests**: `cd server && go test ./...` (database, middleware, services ok)
+* **Docker Compose**: `docker compose config -q` (valid)
+* **Docker Image**: `docker build ./server` (build sukses, healthcheck aktif)
+
+CI menjalankan seluruh pemeriksaan di atas secara otomatis pada setiap push dan pull request ke `main` (`.github/workflows/ci.yml`).
 
 ---
 

@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"chatai-backend/internal/cache"
@@ -64,13 +68,29 @@ func main() {
 	rateLimiter := middleware.NewRateLimiter(60, 1*time.Minute)
 	router.Use(rateLimiter.Middleware())
 
-	// Health check endpoint
+	// Liveness check: the process can serve traffic even while Redis/ScyllaDB are
+// running on their in-memory fallbacks, so this stays 200.
 	router.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"status":   "ok",
+		c.JSON(http.StatusOK, gin.H{"status": "ok", "service": "Chatia AI Backend"})
+	})
+
+	// Readiness check: reports the real dependency state so a load balancer can
+	// tell a fully wired deployment from a degraded one.
+	router.GET("/ready", func(c *gin.Context) {
+		redisOnline := redisCache.IsOnline()
+		scyllaOnline := scyllaDB.IsOnline()
+		status := "ok"
+		httpStatus := http.StatusOK
+		if !redisOnline || !scyllaOnline {
+			status = "degraded"
+			httpStatus = http.StatusServiceUnavailable
+		}
+
+		c.JSON(httpStatus, gin.H{
+			"status":   status,
 			"service":  "Chatia AI Backend (Go + Redis + ScyllaDB + Apache Kafka)",
-			"cache":    "Redis",
-			"database": "ScyllaDB",
+			"cache":    dependencyState(redisOnline, "Redis", "in-memory fallback"),
+			"database": dependencyState(scyllaOnline, "ScyllaDB", "in-memory fallback"),
 			"queue":    "Apache Kafka",
 			"image_ai": "Together AI (Juggernaut-Lightning-Flux)",
 			"music_ai": "Kie AI (Suno V6)",
@@ -94,6 +114,7 @@ func main() {
 		// User profile
 		apiGroup.GET("/user/profile", userHandler.GetProfile)
 		apiGroup.PATCH("/user/profile", userHandler.UpdateProfile)
+		apiGroup.PUT("/user/profile", userHandler.UpdateProfile)
 
 		// AI Chat streaming
 		apiGroup.POST("/chat/stream", chatHandler.StreamChat)
@@ -111,9 +132,6 @@ func main() {
 	}
 
 	// Public/Optional-auth streaming chat, image & music generation for testing
-	router.GET("/api/v1/chat/sessions", chatHandler.GetSessions)
-	router.POST("/api/v1/chat/sessions", chatHandler.SaveSession)
-	router.DELETE("/api/v1/chat/sessions/:id", chatHandler.DeleteSession)
 	router.POST("/api/v1/chat/public-stream", chatHandler.StreamChat)
 	router.POST("/api/v1/image/public-generate", imageHandler.GenerateImage)
 	router.POST("/api/v1/music/public-generate", musicHandler.GenerateMusic)
@@ -121,7 +139,37 @@ func main() {
 	// 8. Start Server
 	serverAddr := fmt.Sprintf(":%s", cfg.Port)
 	log.Printf("🚀 Chatia AI Secure Go Backend is running on port %s", cfg.Port)
-	if err := router.Run(serverAddr); err != nil {
-		log.Fatalf("Failed to run server: %v", err)
+
+	// Graceful shutdown so in-flight SSE streams finish and SIGTERM from the
+	// orchestrator is honoured instead of cutting connections.
+	server := &http.Server{
+		Addr:              serverAddr,
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
+
+	ctxShutdown, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("Failed to run server: %v", err)
+		}
+	}()
+
+	<-ctxShutdown.Done()
+	log.Println("🛑 Shutdown signal received, draining connections...")
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelShutdown()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Printf("Graceful shutdown failed: %v", err)
+	}
+}
+
+// dependencyState renders a dependency's state for the health payload.
+func dependencyState(online bool, name, fallback string) string {
+	if online {
+		return name
+	}
+	return name + " (" + fallback + ")"
 }

@@ -11,6 +11,7 @@ import (
 	"chatai-backend/internal/models"
 
 	"github.com/gocql/gocql"
+	"github.com/google/uuid"
 )
 
 type ScyllaDB struct {
@@ -57,6 +58,10 @@ func (db *ScyllaDB) Close() {
 		db.Session.Close()
 	}
 }
+
+// IsOnline reports whether the process is talking to a real ScyllaDB cluster
+// instead of the in-memory fallback.
+func (db *ScyllaDB) IsOnline() bool { return db.isOnline && db.Session != nil }
 
 // --- USER REPOSITORY METHODS ---
 
@@ -121,6 +126,13 @@ func (db *ScyllaDB) GetUserByEmail(email string) (*models.User, error) {
 // --- CHAT MESSAGES REPOSITORY METHODS ---
 
 func (db *ScyllaDB) SaveChatMessage(msg models.ChatMessage) error {
+	if msg.ID == "" {
+		msg.ID = uuid.New().String()
+	}
+	if msg.Timestamp.IsZero() {
+		msg.Timestamp = time.Now()
+	}
+
 	if !db.isOnline || db.Session == nil {
 		db.mu.Lock()
 		defer db.mu.Unlock()
@@ -128,6 +140,12 @@ func (db *ScyllaDB) SaveChatMessage(msg models.ChatMessage) error {
 		return nil
 	}
 
+	return db.insertChatMessage(msg)
+}
+
+// insertChatMessage writes a message row; callers must hold db.mu when the
+// in-memory fallback needs to stay consistent.
+func (db *ScyllaDB) insertChatMessage(msg models.ChatMessage) error {
 	query := `INSERT INTO chat_messages (session_id, timestamp, message_id, role, content) 
 	          VALUES (?, ?, ?, ?, ?)`
 
@@ -147,25 +165,13 @@ func (db *ScyllaDB) GetSessionMessages(sessionID string) ([]models.ChatMessage, 
 		return db.fallbackMessages[sessionID], nil
 	}
 
-	var messages []models.ChatMessage
-	query := `SELECT session_id, timestamp, message_id, role, content 
-	          FROM chat_messages WHERE session_id = ? ORDER BY timestamp ASC`
-
-	iter := db.Session.Query(query, sessionID).Iter()
-	var msg models.ChatMessage
-	for iter.Scan(&msg.SessionID, &msg.Timestamp, &msg.ID, &msg.Role, &msg.Content) {
-		messages = append(messages, msg)
-	}
-
-	if err := iter.Close(); err != nil {
-		return nil, err
-	}
-	return messages, nil
+	return db.getSessionMessagesFromScylla(sessionID)
 }
 
 // --- CHAT SESSIONS REPOSITORY METHODS ---
 
-// SaveChatSession saves or updates a session for a user
+// SaveChatSession upserts a session. updated_at is a clustering key, so after the
+// write any row of this session still carrying an older timestamp is removed.
 func (db *ScyllaDB) SaveChatSession(session models.ChatSession) error {
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -179,19 +185,66 @@ func (db *ScyllaDB) SaveChatSession(session models.ChatSession) error {
 		return nil
 	}
 
-	query := `INSERT INTO chat_sessions (user_id, updated_at, session_id, title, created_at)
-	          VALUES (?, ?, ?, ?, ?)`
-	return db.Session.Query(query,
+	query := `INSERT INTO chat_sessions (user_id, updated_at, session_id, title, last_message, is_pinned, category, created_at)
+	          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+	if err := db.Session.Query(query,
 		session.UserID,
 		session.LastUpdated,
 		session.ID,
 		session.Title,
+		session.LastMessage,
+		session.IsPinned,
+		session.Category,
 		session.LastUpdated,
-	).Exec()
+	).Exec(); err != nil {
+		return err
+	}
+
+	// Delete rows this session left behind under a previous updated_at value.
+	iter := db.Session.Query(
+		`SELECT session_id, updated_at FROM chat_sessions WHERE user_id = ?`, session.UserID,
+	).Iter()
+
+	var existingID string
+	var existingUpdated time.Time
+	var stale []time.Time
+	for iter.Scan(&existingID, &existingUpdated) {
+		if existingID == session.ID && !existingUpdated.Equal(session.LastUpdated) {
+			stale = append(stale, existingUpdated)
+		}
+	}
+	if err := iter.Close(); err != nil {
+		return err
+	}
+	for _, updated := range stale {
+		if err := db.Session.Query(
+			`DELETE FROM chat_sessions WHERE user_id = ? AND updated_at = ? AND session_id = ?`,
+			session.UserID, updated, session.ID,
+		).Exec(); err != nil {
+			return err
+		}
+	}
+
+	for _, msg := range session.Messages {
+		if msg.SessionID == "" {
+			msg.SessionID = session.ID
+		}
+		if msg.Timestamp.IsZero() {
+			msg.Timestamp = session.LastUpdated
+		}
+		if err := db.insertChatMessage(msg); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // GetUserChatSessions returns all chat sessions for a user
 func (db *ScyllaDB) GetUserChatSessions(userID string) ([]models.ChatSession, error) {
+	if db.isOnline && db.Session != nil {
+		return db.getUserChatSessionsFromScylla(userID)
+	}
+
 	db.mu.RLock()
 	defer db.mu.RUnlock()
 
@@ -208,7 +261,71 @@ func (db *ScyllaDB) GetUserChatSessions(userID string) ([]models.ChatSession, er
 	return sessions, nil
 }
 
-// DeleteChatSession deletes a chat session
+func (db *ScyllaDB) getUserChatSessionsFromScylla(userID string) ([]models.ChatSession, error) {
+	var sessions []models.ChatSession
+
+	iter := db.Session.Query(
+		`SELECT session_id, title, last_message, is_pinned, category, updated_at FROM chat_sessions WHERE user_id = ?`,
+		userID,
+	).Iter()
+
+	var session models.ChatSession
+	var lastMessage *string
+	var isPinned *bool
+	var category *string
+	for iter.Scan(&session.ID, &session.Title, &lastMessage, &isPinned, &category, &session.LastUpdated) {
+		session.UserID = userID
+		if lastMessage != nil {
+			session.LastMessage = *lastMessage
+		}
+		if isPinned != nil {
+			session.IsPinned = *isPinned
+		}
+		if category != nil {
+			session.Category = *category
+		}
+
+		messages, err := db.getSessionMessagesFromScylla(session.ID)
+		if err != nil {
+			_ = iter.Close()
+			return nil, err
+		}
+		session.Messages = messages
+		sessions = append(sessions, session)
+		session = models.ChatSession{}
+		lastMessage = nil
+		isPinned = nil
+	}
+	if err := iter.Close(); err != nil {
+		return nil, err
+	}
+
+	sort.Slice(sessions, func(i, j int) bool {
+		return sessions[i].LastUpdated.After(sessions[j].LastUpdated)
+	})
+	return sessions, nil
+}
+
+func (db *ScyllaDB) getSessionMessagesFromScylla(sessionID string) ([]models.ChatMessage, error) {
+	var messages []models.ChatMessage
+
+	iter := db.Session.Query(
+		`SELECT session_id, timestamp, message_id, role, content FROM chat_messages WHERE session_id = ?`,
+		sessionID,
+	).Iter()
+
+	var msg models.ChatMessage
+	for iter.Scan(&msg.SessionID, &msg.Timestamp, &msg.ID, &msg.Role, &msg.Content) {
+		messages = append(messages, msg)
+		msg = models.ChatMessage{}
+	}
+	if err := iter.Close(); err != nil {
+		return nil, err
+	}
+	return messages, nil
+}
+
+// DeleteChatSession deletes a chat session and its messages
 func (db *ScyllaDB) DeleteChatSession(userID, sessionID string) error {
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -216,6 +333,38 @@ func (db *ScyllaDB) DeleteChatSession(userID, sessionID string) error {
 	if userSessionsMap := db.fallbackSessions[userID]; userSessionsMap != nil {
 		delete(userSessionsMap, sessionID)
 	}
+	delete(db.fallbackMessages, sessionID)
 
+	if !db.isOnline || db.Session == nil {
+		return nil
+	}
+
+	iter := db.Session.Query(
+		`SELECT session_id, updated_at FROM chat_sessions WHERE user_id = ?`, userID,
+	).Iter()
+
+	var existingID string
+	var existingUpdated time.Time
+	var errs []string
+	for iter.Scan(&existingID, &existingUpdated) {
+		if existingID != sessionID {
+			continue
+		}
+		if err := db.Session.Query(
+			`DELETE FROM chat_sessions WHERE user_id = ? AND updated_at = ? AND session_id = ?`,
+			userID, existingUpdated, sessionID,
+		).Exec(); err != nil {
+			errs = append(errs, err.Error())
+		}
+	}
+	if err := iter.Close(); err != nil {
+		errs = append(errs, err.Error())
+	}
+	if err := db.Session.Query(`DELETE FROM chat_messages WHERE session_id = ?`, sessionID).Exec(); err != nil {
+		errs = append(errs, err.Error())
+	}
+	if len(errs) > 0 {
+		return errors.New(strings.Join(errs, "; "))
+	}
 	return nil
 }

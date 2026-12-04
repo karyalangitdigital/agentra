@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -92,7 +93,9 @@ func (s *AuthService) Register(req models.RegisterRequest) (*models.AuthResponse
 }
 
 func (s *AuthService) Login(req models.LoginRequest) (*models.AuthResponse, error) {
-	user, err := s.GetUserByEmail(req.Email)
+	// Credentials must come from the database: the cached profile intentionally
+	// omits PasswordHash (`json:"-"`), so verifying against the cache always fails.
+	user, err := s.db.GetUserByEmail(strings.ToLower(strings.TrimSpace(req.Email)))
 	if err != nil || user == nil {
 		return nil, errors.New("invalid email or password")
 	}

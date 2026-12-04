@@ -301,21 +301,35 @@ func formatLyricsMarkdown(raw string) string {
 	return strings.TrimSpace(reExtraNewlines.ReplaceAllString(result, "\n\n"))
 }
 
-// GetSessions retrieves all chat sessions for a user
-func (h *ChatHandler) GetSessions(c *gin.Context) {
-	userID := c.Query("userId")
-	if userID == "" {
-		if authUser, exists := c.Get("user_email"); exists {
-			userID = authUser.(string)
+// resolveUserID returns the requesting user's identity: explicit query param first,
+// then the value put on the context by AuthMiddleware.
+func resolveUserID(c *gin.Context) string {
+	if userID := c.Query("userId"); userID != "" {
+		return userID
+	}
+	if v, exists := c.Get("userId"); exists {
+		if s, ok := v.(string); ok && s != "" {
+			return s
 		}
 	}
+	if v, exists := c.Get("email"); exists {
+		if s, ok := v.(string); ok && s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+// GetSessions retrieves all chat sessions for a user
+func (h *ChatHandler) GetSessions(c *gin.Context) {
+	userID := resolveUserID(c)
 	if userID == "" {
 		c.JSON(http.StatusOK, gin.H{"sessions": []models.ChatSession{}})
 		return
 	}
 
 	sessions, err := h.db.GetUserChatSessions(userID)
-	if err != nil {
+	if err != nil || sessions == nil {
 		c.JSON(http.StatusOK, gin.H{"sessions": []models.ChatSession{}})
 		return
 	}
@@ -331,9 +345,7 @@ func (h *ChatHandler) SaveSession(c *gin.Context) {
 	}
 
 	if session.UserID == "" {
-		if authUser, exists := c.Get("user_email"); exists {
-			session.UserID = authUser.(string)
-		}
+		session.UserID = resolveUserID(c)
 	}
 
 	if session.UserID == "" {
@@ -343,6 +355,21 @@ func (h *ChatHandler) SaveSession(c *gin.Context) {
 
 	if session.LastUpdated.IsZero() {
 		session.LastUpdated = time.Now()
+	}
+
+	for i := range session.Messages {
+		msg := &session.Messages[i]
+		if msg.ID == "" {
+			msg.ID = uuid.New().String()
+		}
+		msg.SessionID = session.ID
+		if msg.Timestamp.IsZero() {
+			msg.Timestamp = session.LastUpdated
+		}
+		msg.Role = models.NormalizeSender(msg.Role)
+		if msg.Role == "" {
+			msg.Role = "user"
+		}
 	}
 
 	if err := h.db.SaveChatSession(session); err != nil {
@@ -356,15 +383,20 @@ func (h *ChatHandler) SaveSession(c *gin.Context) {
 // DeleteSession removes a chat session
 func (h *ChatHandler) DeleteSession(c *gin.Context) {
 	sessionID := c.Param("id")
-	userID := c.Query("userId")
+	userID := resolveUserID(c)
+
+	if sessionID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "session id is required"})
+		return
+	}
 	if userID == "" {
-		if authUser, exists := c.Get("user_email"); exists {
-			userID = authUser.(string)
-		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "userId is required"})
+		return
 	}
 
-	if sessionID != "" && userID != "" {
-		_ = h.db.DeleteChatSession(userID, sessionID)
+	if err := h.db.DeleteChatSession(userID, sessionID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{"success": true})

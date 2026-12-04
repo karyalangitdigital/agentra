@@ -61,6 +61,9 @@ func (r *RedisClient) Close() {
 	}
 }
 
+// IsOnline reports whether the process is talking to a real Redis server.
+func (r *RedisClient) IsOnline() bool { return r.isOnline }
+
 // ========================================================
 // 1. User Profile & Session Caching
 // ========================================================

@@ -44,12 +44,21 @@ func AuthMiddleware(cfg *config.Config) gin.HandlerFunc {
 		}
 
 		// 2. Hybrid / Cloud Integration: Accept valid Firebase token or local sync token
-		if strings.HasPrefix(tokenString, "local_token_") || len(tokenString) > 20 {
+		// "token_" is the prefix older app builds stored, kept for compatibility.
+		isLocalToken := strings.HasPrefix(tokenString, "local_token_") ||
+			strings.HasPrefix(tokenString, "token_")
+		if isLocalToken || len(tokenString) > 20 {
 			userId := c.Query("userId")
 			if userId == "" {
 				userId = "authenticated-user"
 			}
 			c.Set("userId", userId)
+			// Handlers resolve the account by email, so expose it when the caller
+			// identifies itself with one (query param or Firebase ID token email).
+			if strings.Contains(userId, "@") {
+				c.Set("email", userId)
+				c.Set("name", userId)
+			}
 			c.Set("authProvider", "hybrid")
 			c.Next()
 			return

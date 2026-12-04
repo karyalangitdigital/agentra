@@ -1,6 +1,8 @@
 package models
 
 import (
+	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -58,13 +60,72 @@ type UpdateProfileRequest struct {
 	AvatarURL     *string `json:"avatarUrl,omitempty"`
 }
 
-// ChatMessage represents a single message in conversation
+// ChatMessage represents a single message in conversation.
+// The Flutter client stores the same data as "text"/"sender", so both field
+// names are accepted on input and emitted on output.
 type ChatMessage struct {
 	ID        string    `json:"id"`
 	SessionID string    `json:"sessionId"`
 	Role      string    `json:"role"` // "user" | "assistant" | "system"
 	Content   string    `json:"content"`
 	Timestamp time.Time `json:"timestamp"`
+}
+
+// NormalizeSender maps the client's message sender onto the server role.
+func NormalizeSender(sender string) string {
+	switch strings.ToLower(strings.TrimSpace(sender)) {
+	case "ai", "assistant", "bot", "model":
+		return "assistant"
+	case "user", "human":
+		return "user"
+	case "system":
+		return "system"
+	default:
+		return strings.ToLower(strings.TrimSpace(sender))
+	}
+}
+
+func (m *ChatMessage) UnmarshalJSON(data []byte) error {
+	type plain ChatMessage
+	aux := struct {
+		*plain
+		Text   string `json:"text"`
+		Sender string `json:"sender"`
+	}{plain: (*plain)(m)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	if m.Content == "" {
+		m.Content = aux.Text
+	}
+	if m.Role == "" && aux.Sender != "" {
+		m.Role = NormalizeSender(aux.Sender)
+	}
+	return nil
+}
+
+func (m ChatMessage) MarshalJSON() ([]byte, error) {
+	sender := m.Role
+	if sender == "assistant" {
+		sender = "ai"
+	}
+	return json.Marshal(struct {
+		ID        string    `json:"id"`
+		SessionID string    `json:"sessionId"`
+		Role      string    `json:"role"`
+		Content   string    `json:"content"`
+		Text      string    `json:"text"`
+		Sender    string    `json:"sender"`
+		Timestamp time.Time `json:"timestamp"`
+	}{
+		ID:        m.ID,
+		SessionID: m.SessionID,
+		Role:      m.Role,
+		Content:   m.Content,
+		Text:      m.Content,
+		Sender:    sender,
+		Timestamp: m.Timestamp,
+	})
 }
 
 // ChatSession represents a complete conversation session saved for a user
@@ -75,6 +136,7 @@ type ChatSession struct {
 	LastMessage string        `json:"lastMessage"`
 	LastUpdated time.Time     `json:"lastUpdated"`
 	IsPinned    bool          `json:"isPinned"`
+	Category    string        `json:"category"`
 	Messages    []ChatMessage `json:"messages"`
 }
 

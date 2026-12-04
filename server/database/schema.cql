@@ -45,6 +45,9 @@ CREATE TABLE IF NOT EXISTS chatai.chat_sessions (
     updated_at timestamp,
     session_id text,
     title text,
+    last_message text,
+    is_pinned boolean,
+    category text,
     created_at timestamp,
     PRIMARY KEY ((user_id), updated_at, session_id)
 ) WITH CLUSTERING ORDER BY (updated_at DESC);

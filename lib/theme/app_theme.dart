@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -111,8 +111,9 @@ class AppTheme {
 
   // Theme Data
   static ThemeData get lightTheme {
-    final textTheme = GoogleFonts.plusJakartaSansTextTheme();
-
+    // google_fonts<9 builds Flutter's own TextTheme, which is a different type
+    // from material_ui's, so the styles are declared explicitly below instead
+    // of merging into the generated theme.
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: Colors.transparent,
@@ -153,7 +154,7 @@ class AppTheme {
         trackOutlineWidth: WidgetStateProperty.all(0),
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      textTheme: textTheme.copyWith(
+      textTheme: TextTheme(
         displayLarge: GoogleFonts.plusJakartaSans(
           fontSize: 24,
           fontWeight: FontWeight.w700,

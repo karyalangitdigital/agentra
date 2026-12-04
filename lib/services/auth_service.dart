@@ -409,7 +409,7 @@ class AuthService {
     return AuthResult(
       success: true,
       user: userProfile,
-      token: 'token_${DateTime.now().millisecondsSinceEpoch}',
+      token: 'local_token_${DateTime.now().millisecondsSinceEpoch}',
       message: 'Kata sandi berhasil diperbarui!',
     );
   }
@@ -525,10 +525,15 @@ class AuthService {
     final token = await _storage.getToken();
     if (token == null || token.isEmpty) return null;
 
+    final profile = await _storage.loadProfile();
+    final identity =
+        profile.isGuest ? '' : profile.email.trim().toLowerCase();
+    if (identity.isEmpty) return null;
+
     final baseUrl = await getBaseUrl();
     try {
       final response = await http.get(
-        Uri.parse('$baseUrl/api/v1/user/profile'),
+        Uri.parse('$baseUrl/api/v1/user/profile?userId=${Uri.encodeComponent(identity)}'),
         headers: {
           'Authorization': 'Bearer $token',
           'Accept': 'application/json',
@@ -584,7 +589,7 @@ class AuthService {
         };
 
         final response = await _putRequest(
-          '/api/v1/user/profile',
+          '/api/v1/user/profile?userId=${Uri.encodeComponent(updatedProfile.email.trim().toLowerCase())}',
           body,
           headers: {'Authorization': 'Bearer $token'},
         );

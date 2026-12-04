@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LocaleService {
   static final LocaleService _instance = LocaleService._internal();

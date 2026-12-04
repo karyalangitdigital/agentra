@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -234,7 +235,7 @@ class StorageService {
     // Also create and save active profile and token
     final profile = accountToProfile(accountData);
     await saveProfile(profile);
-    await saveToken('token_${DateTime.now().millisecondsSinceEpoch}');
+    await saveToken('local_token_${DateTime.now().millisecondsSinceEpoch}');
 
     return profile;
   }
@@ -376,7 +377,7 @@ class StorageService {
       await _writeBackupFile('accounts_vault.json', rawJson);
       final profile = accountToProfile(accounts[idx]);
       await saveProfile(profile);
-      await saveToken('token_${DateTime.now().millisecondsSinceEpoch}');
+      await saveToken('local_token_${DateTime.now().millisecondsSinceEpoch}');
       return true;
     } else {
       final email = clean.contains('@') ? clean : '$clean@gmail.com';
@@ -531,69 +532,105 @@ class StorageService {
     if (customUrl != null && customUrl.trim().isNotEmpty) {
       return customUrl.trim().replaceAll(RegExp(r'/+$'), '');
     }
+    if (kIsWeb) return 'http://localhost:8080';
+    try {
+      if (Platform.isAndroid) {
+        // On a real device "localhost" points at the phone itself, so prefer the
+        // LAN address before falling back to the emulator host alias.
+        return 'http://192.168.18.8:8080';
+      }
+    } catch (_) {}
     return 'http://localhost:8080';
+  }
+
+  /// Candidate backend URLs, most likely first, for endpoints that fall back
+  /// across hosts.
+  Future<List<String>> getBackendCandidates() async {
+    final primary = await getEffectiveBackendUrl();
+    const fallbacks = [
+      'http://localhost:8080',
+      'http://192.168.18.8:8080',
+      'http://10.0.2.2:8080',
+    ];
+    return {primary, ...fallbacks}.toList();
   }
 
   /// Sync a session to Go backend (ScyllaDB)
   Future<void> syncSessionToBackend(ChatSession session) async {
-    try {
-      final backendUrl = await getEffectiveBackendUrl();
-      final token = await getToken();
-      final uri = Uri.parse('$backendUrl/api/v1/chat/sessions');
-      await http.post(
-        uri,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-        },
-        body: jsonEncode(session.toJson()),
-      ).timeout(const Duration(seconds: 4));
-    } catch (_) {}
+    final token = await getToken();
+    final body = jsonEncode(session.toJson());
+    final headers = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+
+    for (final baseUrl in await getBackendCandidates()) {
+      try {
+        final res = await http
+            .post(
+              Uri.parse('$baseUrl/api/v1/chat/sessions'),
+              headers: headers,
+              body: body,
+            )
+            .timeout(const Duration(seconds: 4));
+        if (res.statusCode >= 200 && res.statusCode < 300) return;
+      } catch (_) {}
+    }
   }
 
   /// Fetch sessions from Go backend (ScyllaDB)
   Future<List<ChatSession>> fetchSessionsFromBackend(String userKey) async {
-    try {
-      final backendUrl = await getEffectiveBackendUrl();
-      final token = await getToken();
-      final uri = Uri.parse('$backendUrl/api/v1/chat/sessions?userId=${Uri.encodeComponent(userKey)}');
-      final res = await http.get(
-        uri,
-        headers: {
-          'Accept': 'application/json',
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-        },
-      ).timeout(const Duration(seconds: 4));
+    final token = await getToken();
+    final headers = {
+      'Accept': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        final list = data['sessions'] as List<dynamic>?;
-        if (list != null && list.isNotEmpty) {
-          final sessions = list
+    for (final baseUrl in await getBackendCandidates()) {
+      try {
+        final res = await http
+            .get(
+              Uri.parse(
+                  '$baseUrl/api/v1/chat/sessions?userId=${Uri.encodeComponent(userKey)}'),
+              headers: headers,
+            )
+            .timeout(const Duration(seconds: 4));
+
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final list = data['sessions'] as List<dynamic>?;
+          if (list == null || list.isEmpty) return [];
+          return list
               .map((item) => ChatSession.fromJson(item as Map<String, dynamic>))
               .toList();
-          return sessions;
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
     return [];
   }
 
   /// Delete a session from Go backend
-  Future<void> deleteSessionFromBackend(String userKey, String sessionId) async {
-    try {
-      final backendUrl = await getEffectiveBackendUrl();
-      final token = await getToken();
-      final uri = Uri.parse('$backendUrl/api/v1/chat/sessions/$sessionId?userId=${Uri.encodeComponent(userKey)}');
-      await http.delete(
-        uri,
-        headers: {
-          'Accept': 'application/json',
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-        },
-      ).timeout(const Duration(seconds: 3));
-    } catch (_) {}
+  Future<void> deleteSessionFromBackend(
+      String userKey, String sessionId) async {
+    final token = await getToken();
+    final headers = {
+      'Accept': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+
+    for (final baseUrl in await getBackendCandidates()) {
+      try {
+        final res = await http
+            .delete(
+              Uri.parse(
+                  '$baseUrl/api/v1/chat/sessions/$sessionId?userId=${Uri.encodeComponent(userKey)}'),
+              headers: headers,
+            )
+            .timeout(const Duration(seconds: 3));
+        if (res.statusCode >= 200 && res.statusCode < 300) return;
+      } catch (_) {}
+    }
   }
 
   /// Migrate guest sessions and generated media vault to an authenticated user account

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/app_theme.dart';
@@ -180,7 +180,8 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
       final token = await StorageService().getToken();
       if (token == null || token.isEmpty) {
-        await StorageService().saveToken('token_${DateTime.now().millisecondsSinceEpoch}');
+        await StorageService()
+            .saveToken('local_token_${DateTime.now().millisecondsSinceEpoch}');
       }
 
       if (!mounted) return;

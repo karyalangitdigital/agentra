@@ -19,11 +19,10 @@
       "args": ["-d", "chrome", "--web-port", "3000"]
     },
     {
-      "name": "Frontend: Flutter (Windows Desktop)",
+      "name": "Frontend: Flutter (Android Device)",
       "type": "dart",
       "request": "launch",
-      "program": "lib/main.dart",
-      "args": ["-d", "windows"]
+      "program": "lib/main.dart"
     }
   ],
   "compounds": [
@@ -36,10 +35,10 @@
       "stopAll": true
     },
     {
-      "name": "Agentra Full Stack (Desktop + Backend)",
+      "name": "Agentra Full Stack (Android + Backend)",
       "configurations": [
         "Backend: Go API Server",
-        "Frontend: Flutter (Windows Desktop)"
+        "Frontend: Flutter (Android Device)"
       ],
       "stopAll": true
     }

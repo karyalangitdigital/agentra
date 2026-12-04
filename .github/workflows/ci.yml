@@ -23,6 +23,7 @@ jobs:
       - name: Set up Flutter SDK
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.50.1'
           channel: 'stable'
           cache: true
 
@@ -48,6 +49,10 @@ jobs:
           go-version: '1.22'
           cache-dependency-path: server/go.sum
 
+      - name: Download Go Modules
+        working-directory: server
+        run: go mod download
+
       - name: Verify Go Modules
         working-directory: server
         run: go mod verify
@@ -55,6 +60,14 @@ jobs:
       - name: Run Go Vet
         working-directory: server
         run: go vet ./...
+
+      - name: Build Go Backend
+        working-directory: server
+        run: go build ./...
+
+      - name: Run Go Tests
+        working-directory: server
+        run: go test ./...
 
   docker-validation:
     name: Docker Compose Validation

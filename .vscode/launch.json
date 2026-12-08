@@ -6,9 +6,9 @@
       "type": "go",
       "request": "launch",
       "mode": "auto",
-      "program": "${workspaceFolder}/server/cmd/api",
-      "cwd": "${workspaceFolder}/server",
-      "envFile": "${workspaceFolder}/server/.env",
+      "program": "${workspaceFolder}/services/api/cmd/api",
+      "cwd": "${workspaceFolder}/services/api",
+      "envFile": "${workspaceFolder}/services/api/.env",
       "preLaunchTask": "Ensure Database Infrastructure Running"
     },
     {

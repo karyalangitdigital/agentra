@@ -34,7 +34,7 @@ Contoh tipe:
 1. **Sinkronisasi Kode**: Pastikan branch lokal Anda selalu mutakhir dengan cabang `main`.
 2. **Pengujian Lokal Mandiri**:
    * Jalankan `flutter analyze` dan `flutter test` sebelum membuat commit.
-   * Jalankan `go vet ./...` di dalam subdirektori `server/`.
+   * Jalankan `go vet ./...` di dalam subdirektori `services/api/`.
 3. **Pull Request**:
    * Buat Pull Request ke cabang `main` dengan deskripsi jelas tentang perubahan yang diajukan.
    * Pastikan semua pipeline otomatis CI menunjukkan status hijau (lulus).

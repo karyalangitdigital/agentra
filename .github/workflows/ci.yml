@@ -47,26 +47,26 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.22'
-          cache-dependency-path: server/go.sum
+          cache-dependency-path: services/api/go.sum
 
       - name: Download Go Modules
-        working-directory: server
+        working-directory: services/api
         run: go mod download
 
       - name: Verify Go Modules
-        working-directory: server
+        working-directory: services/api
         run: go mod verify
 
       - name: Run Go Vet
-        working-directory: server
+        working-directory: services/api
         run: go vet ./...
 
       - name: Build Go Backend
-        working-directory: server
+        working-directory: services/api
         run: go build ./...
 
       - name: Run Go Tests
-        working-directory: server
+        working-directory: services/api
         run: go test ./...
 
   docker-validation:

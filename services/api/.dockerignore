@@ -1,0 +1,59 @@
+# Git
+.git
+.gitignore
+
+# Secrets & Environment Files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.jks
+*.keystore
+
+# Docker
+docker-compose.override.yml
+Dockerfile*
+
+# IDE & Editor
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Compiled binaries
+chatia-server
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Go workspace file
+go.work
+
+# Logs
+*.log
+*.out.txt
+startup.log
+
+# Local build artifacts
+bin/
+tmp_*
+
+# Coverage
+coverage.*
+
+# Migration binary
+migrate

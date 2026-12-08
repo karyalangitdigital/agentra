@@ -23,6 +23,19 @@
 .swiftpm/
 migrate_working_dir/
 
+# Generated & Build Artifacts
+analyze.log
+*.log
+**/build/
+.dart_tool/
+**/.dart_tool/
+**/.flutter-plugins-dependencies
+**/.metadata
+**/.packages
+**/pubspec.lock
+**/go.sum
+**/vendor/
+
 # IntelliJ related
 *.iml
 *.ipr

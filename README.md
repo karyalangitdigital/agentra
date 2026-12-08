@@ -193,21 +193,27 @@ Agentra/
 │   ├── theme/
 │   │   └── app_theme.dart       # Sistem desain, warna pastel pink & tipografi
 │   └── widgets/                 # Komponen UI modular & builder kustom
-├── server/                      # Golang Enterprise Backend Engine
-│   ├── cmd/api/main.go          # Entry point server Gin, router, health & graceful shutdown
-│   ├── database/
-│   │   ├── schema.cql           # Skema tabel ScyllaDB Keyspace 'chatai'
-│   │   └── migrations/          # Migrasi CQL berversi untuk cluster yang sudah berjalan
-│   ├── internal/
-│   │   ├── cache/redis.go       # Klien Redis 7 & prompt semantic cache
-│   │   ├── database/scylla.go   # Klien ScyllaDB CQL & session persistence
-│   │   ├── kafka/kafka.go       # Producer & background consumer Kafka
-│   │   ├── middleware/          # Auth hybrid token, CORS, & rate limiter
-│   │   ├── models/              # DTO bersama (User, ChatSession, ChatMessage, ChatRequest)
-│   │   ├── handlers/            # HTTP handler Auth, User, Chat, Image, Music
-│   │   └── services/            # Logika bisnis AI, Auth, Image, & Music
-│   ├── Dockerfile               # Multi-stage minimal runtime image (non-root + healthcheck)
-│   └── .env.example             # Template konfigurasi variabel lingkungan
+├── services/
+│   └── api/                     # Golang Enterprise Backend Engine
+│       ├── cmd/
+│       │   ├── api/main.go      # Entry point server Gin, router, health & graceful shutdown
+│       │   └── migrate/main.go  # Database migration CLI tool
+│       ├── database/
+│       │   ├── schema.cql       # Skema tabel ScyllaDB Keyspace 'chatai'
+│       │   └── migrations/      # Migrasi CQL berversi untuk cluster yang sudah berjalan
+│       ├── internal/
+│       │   ├── auth/            # JWT token utils (hash, verify)
+│       │   ├── cache/           # Redis 7 client & semantic prompt cache
+│       │   ├── config/          # Configuration loading from env
+│       │   ├── domain/          # Domain models & repository interfaces
+│       │   ├── kafka/           # Producer & background consumer Kafka
+│       │   ├── repository/      # ScyllaDB & Redis implementations
+│       │   ├── services/        # Business logic: Auth, Chat, Image, Music
+│       │   ├── storage/         # S3/MinIO object storage abstraction
+│       │   └── transport/
+│       │       └── http/        # Gin handlers, router, middleware, rate limiter
+│       ├── Dockerfile           # Multi-stage minimal runtime image (non-root + healthcheck)
+│       └── .env.example         # Template konfigurasi variabel lingkungan
 ├── .github/workflows/ci.yml     # CI: analyze, test, go vet/build/test, compose validation
 ├── test/
 │   └── widget_test.dart         # Unit & smoke test terverifikasi
@@ -247,9 +253,9 @@ Format `ChatMessage` menerima dua bentuk (`text`/`sender` dari aplikasi Flutter,
 
 ---
 
-## Variabel Lingkungan (server/.env)
+## Variabel Lingkungan (services/api/.env)
 
-Salin `server/.env.example` menjadi `server/.env` lalu sesuaikan kredensialnya. File `.env` sudah di-ignore oleh git, jadi aman untuk kredensial lokal.
+Salin `services/api/.env.example` menjadi `services/api/.env` lalu sesuaikan kredensialnya. File `.env` sudah di-ignore oleh git, jadi aman untuk kredensial lokal.
 
 ```env
 PORT=8080
@@ -280,7 +286,7 @@ Saat dijalankan lewat Docker Compose, `SCYLLA_HOSTS`, `KAFKA_BROKERS`, dan `REDI
 `schema.cql` hanya dijalankan otomatis pada volume ScyllaDB yang masih baru. Untuk cluster yang sudah berjalan, terapkan migrasi berurutan (kompatibel mundur, nullable column):
 
 ```bash
-docker exec -i agentra_scylladb cqlsh < server/database/migrations/001_chat_session_payload.cql
+docker exec -i agentra_scylladb cqlsh < services/api/database/migrations/001_chat_session_payload.cql
 ```
 
 ---
